@@ -1,98 +1,73 @@
 # AC Dimmer PWM Control Module
 
-Questo progetto implementa un firmware per **Arduino Nano (ATmega328P)** creato con **PlatformIO**. Lo scopo è controllare la luminosità di un carico in Corrente Alternata (AC) - come una lampada a incandescenza o un ventilatore - basandosi sul Duty Cycle di un segnale **PWM in ingresso**.
+An advanced firmware for the **Arduino Nano (ATmega328P)** designed to control the phase-cut dimming of an AC load using an incoming **PWM signal**. This project is built following **SOLID** and **Clean Code** principles to ensure modularity, readability, and ease of testing.
 
-Il sistema è progettato per essere **non-bloccante**, utilizzando interrupt per la rilevazione dello Zero-Cross, interrupt "Pin Change" per la lettura del PWM e Timer hardware per il controllo di fase del TRIAC.
+## 🚀 Key Features
 
-## ⚠️ AVVERTENZE DI SICUREZZA ⚠️
-
-**PERICOLO: ALTA TENSIONE (110V/220V AC)**
-
-Questo progetto prevede il collegamento alla rete elettrica domestica.
-*   **Rischio di scossa elettrica letale.**
-*   Non toccare mai i componenti mentre il circuito è alimentato.
-*   Assicurarsi che il modulo Dimmer sia adeguatamente isolato (il lato a bassa tensione dell'Arduino deve essere isolato galvanicamente dalla rete AC, come avviene nei moduli RobotDyn tramite optoaccoppiatori).
-*   Se non si ha esperienza con l'alta tensione, **NON** procedere.
+*   **Non-Blocking Logic**: Efficiently handles AC phase control using hardware Timer1 and Pin Change Interrupts (PCINT) for PWM reading.
+*   **SOLID Refactored**: The codebase is divided into clear service layers (Input Processing, Core Logic, Calibration, and Logging).
+*   **Linear Output Scaling**: Maps the input range (0-100%) to a safe hardware output range (e.g., 40-90% brightness), ideal for motors or sensitive lamps.
+*   **Hardware Calibration Mode**: Includes a built-in PWM generator. By jumping two pins, you can verify the entire signal chain without external equipment.
+*   **Unit Tested**: Includes a native test suite to verify the dimming math on a host computer.
 
 ---
 
-## 🔌 Hardware Richiesto
+## ⚠️ SAFETY WARNING
 
-*   **MCU**: Arduino Nano (o compatibile ATmega328P).
-*   **Modulo Dimmer AC**: Modulo con rilevamento Zero-Cross e TRIAC (es. RobotDyn AC Light Dimmer).
-*   **Sorgente PWM**: Un altro microcontrollore, un generatore di segnali, o un ricevitore RC (3.3V o 5V logic).
+**DANGER: HIGH VOLTAGE (110V/220V AC)**
+This project involves working with mains electricity. 
+*   **Risk of lethal electric shock.**
+*   Ensure all AC connections are properly insulated.
+*   Never touch the hardware while it is connected to the power outlet.
+*   Use an isolation transformer or a module with opto-isolation (like the RobotDyn dimmer).
 
-### Pinout
+---
 
-| Pin Arduino | Funzione | Descrizione |
+## 🔌 Hardware Configuration (Pinout)
+
+| Arduino Pin | Name | Description |
 | :--- | :--- | :--- |
-| **D2** | **Zero-Cross (ZC)** | Ingresso interrupt (INT0). Segnala quando l'onda AC attraversa lo zero. |
-| **D4** | **TRIAC Trigger** | Uscita. Invia l'impulso per accendere il TRIAC. |
-| **D8** | **PWM Input** | Ingresso. Legge il segnale PWM esterno (Duty Cycle). |
-| **GND** | Massa | Comune con il modulo Dimmer e la sorgente PWM. |
-| **5V/VIN** | Alimentazione | Alimentazione per l'Arduino. |
+| **D2** | **ZC** | Zero-Cross Detection Input (Interrupt INT0). |
+| **D4** | **TRIAC** | TRIAC Trigger Output pulse. |
+| **D8** | **PWM IN** | External PWM Signal Input (PCINT0). |
+| **D6** | **PWM OUT**| Internal PWM Generator (Used for Calibration Loopback). |
 
 ---
 
-## ⚙️ Funzionamento Software
+## ⚙️ Configuration
 
-Il firmware utilizza tre meccanismi principali basati su interrupt per garantire stabilità e fluidità:
+Primary parameters can be adjusted at the top of `src/main.cpp`:
 
-1.  **Lettura PWM (Pin Change Interrupt - PCINT0)**:
-    *   Monitora il pin **D8**.
-    *   Misura il tempo in stato ALTO e il periodo totale per calcolare il Duty Cycle (0-100%) senza usare `pulseIn()` (che è bloccante).
-2.  **Sincronizzazione Zero-Cross (INT0)**:
-    *   Rileva il passaggio per lo zero della tensione di rete (100Hz o 120Hz).
-    *   Reimposta il **Timer1** per sincronizzare l'accensione del TRIAC.
-3.  **Controllo di Fase (Timer1)**:
-    *   Il Timer1 conta un ritardo preciso basato sul livello di luminosità desiderato.
-    *   Al termine del conteggio, scatta un interrupt che attiva il pin del TRIAC per 10 microsecondi.
-    *   **Mappatura**:
-        *   100% PWM -> Ritardo Minimo -> Massima Luminosità.
-        *   0% PWM -> Ritardo Massimo -> Lampada Spenta.
-
-### Struttura del Progetto
-
-*   `src/main.cpp`: Logica principale, gestione degli interrupt hardware.
-*   `lib/DimmerCalculator/`: Libreria logica separata per il calcolo dei ritardi (permette i test unitari).
-*   `test/`: Unit test per verificare la logica di calcolo su PC (senza hardware).
+*   `CALIBRATION_MODE`: Uncomment to enable the internal PWM generator on pin **D6**. Connect **D6 to D8** to simulate an external input.
+*   `OUTPUT_MIN_PERCENT`: The minimum brightness level (default: 40%).
+*   `OUTPUT_MAX_PERCENT`: The maximum brightness level (default: 90%).
 
 ---
 
-## 🚀 Istruzioni per l'Uso
+## 🛠️ Development and Testing
 
-### 1. Clonare e Aprire
-Clonare il repository e aprire la cartella con **VS Code** e l'estensione **PlatformIO**.
-
-### 2. Configurazione (Opzionale)
-Il file `platformio.ini` è preconfigurato per Arduino Nano (`nanoatmega328`).
-
-### 3. Modalità Simulazione (Test Mode)
-Se non hai una sorgente PWM collegata ma vuoi testare il dimmer (effetto "respiro"), puoi abilitare la modalità di test:
-1.  Apri `src/main.cpp`.
-2.  De-commenta la riga: `// #define TEST_MODE` (rimuovi `//`).
-3.  Carica il firmware. La lampada aumenterà e diminuirà la luminosità ciclicamente.
-
-### 4. Compilazione e Caricamento
-Collegare l'Arduino via USB e cliccare sull'icona "Upload" di PlatformIO (freccia destra) o eseguire:
+### Compilation and Upload
+Using PlatformIO, run:
 ```bash
-pio run -t upload
+pio run -e nanoatmega328 -t upload
 ```
 
-### 5. Esecuzione dei Test
-Per verificare che la logica matematica sia corretta (esegue i test sul tuo PC, non su Arduino):
+### Native Unit Tests
+To verify the calculation logic on your development machine:
 ```bash
 pio test -e native
 ```
+*Note: If you see IntelliSense errors in VS Code regarding `unity.h`, run `Ctrl+Shift+P` -> `PlatformIO: Rebuild IntelliSense Index`.*
 
 ---
 
-## 📋 Note Tecniche
-
-*   **Frequenza PWM**: Il sistema accetta un ampio range di frequenze PWM (da ~50Hz a ~1kHz), ma frequenze molto alte potrebbero ridurre la precisione della lettura software.
-*   **Flickering (Sfarfallio)**: Sono stati implementati limiti di sicurezza (`MIN_DELAY_MICROS` e `MAX_DELAY_MICROS`) per evitare accensioni instabili vicino al punto di zero-crossing.
+## 📊 Serial Monitoring
+Monitor the system at **115200 baud**:
+*   **Duty**: Displays the current mapped output percentage.
+*   **Target**: (In Calibration Mode) Displays the generated PWM value.
+*   **Ticks**: The calculated Timer1 count for phase delay.
+*   **ZC Count**: Diagnostic counter for Zero-Cross pulses. High growth indicates healthy AC sync.
 
 ---
-
-## Autore
-Progetto generato da Gemini CLI Agent.
+**Author**: Firmware Developer Agent  
+**License**: MIT
