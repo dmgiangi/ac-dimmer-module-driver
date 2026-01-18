@@ -3,11 +3,11 @@
 
 // --- Configuration ---
 // Uncomment the line below to enable Calibration Mode (Generates PWM on D6)
-#define MODALITA_TARATURA 
+#define CALIBRATION_MODE 
 
 // Output Scaling Limits (0-100%)
 const uint8_t OUTPUT_MIN_PERCENT = 40; 
-const uint8_t OUTPUT_MAX_PERCENT = 100;
+const uint8_t OUTPUT_MAX_PERCENT = 90;
 
 // --- Hardware & Pin Definitions ---
 namespace Pin {
@@ -53,8 +53,8 @@ void setup() {
     setupHardware();
     Serial.println("AC Dimmer Initialized.");
     
-    #ifdef MODALITA_TARATURA
-    Serial.println("WARNING: MODALITA_TARATURA Enabled.");
+    #ifdef CALIBRATION_MODE
+    Serial.println("WARNING: CALIBRATION_MODE Enabled.");
     Serial.println("--> PWM Signal Generated on Pin D6. Connect D6 to D8. <--");
     #endif
 }
@@ -62,7 +62,7 @@ void setup() {
 void loop() {
     // 1. Calibration Service (Optional)
     uint8_t calibrationTarget = 0; 
-    #ifdef MODALITA_TARATURA
+    #ifdef CALIBRATION_MODE
     runCalibrationService(calibrationTarget);
     #endif
 
@@ -73,8 +73,9 @@ void loop() {
     updateDimmerState(currentDuty);
 
     // 4. Logging Service
+    // Map the input duty to the output range for display
     uint8_t mappedDuty = map(currentDuty, 0, 100, OUTPUT_MIN_PERCENT, OUTPUT_MAX_PERCENT);
-    
+
     uint16_t currentTicks;
     noInterrupts();
     currentTicks = volatileState.fireDelayTicks;
@@ -96,7 +97,7 @@ void setupHardware() {
     pinMode(Pin::ZC, INPUT_PULLUP);
     pinMode(Pin::PWM_IN, INPUT_PULLUP);
 
-    #ifdef MODALITA_TARATURA
+    #ifdef CALIBRATION_MODE
     pinMode(Pin::PWM_OUT, OUTPUT);
     #endif
 
@@ -183,7 +184,7 @@ void logSystemStatus(uint8_t currentDuty, uint8_t targetDuty, uint16_t delayTick
         Serial.print("Duty: ");
         Serial.print(currentDuty);
         
-        #ifdef MODALITA_TARATURA
+        #ifdef CALIBRATION_MODE
         Serial.print("% (Target: ");
         Serial.print(targetDuty);
         Serial.print("%)");
