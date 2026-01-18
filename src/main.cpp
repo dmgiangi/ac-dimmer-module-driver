@@ -3,11 +3,11 @@
 
 // --- Configuration ---
 // Uncomment the line below to enable Calibration Mode (Generates PWM on D6)
-#define CALIBRATION_MODE 
+// #define CALIBRATION_MODE
 
 // Output Scaling Limits (0-100%)
-const uint8_t OUTPUT_MIN_PERCENT = 40; 
-const uint8_t OUTPUT_MAX_PERCENT = 90;
+const uint8_t OUTPUT_MIN_PERCENT = 35;
+const uint8_t OUTPUT_MAX_PERCENT = 100;
 
 // --- Hardware & Pin Definitions ---
 namespace Pin {
